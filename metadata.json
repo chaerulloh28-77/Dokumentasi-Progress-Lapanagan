@@ -1,0 +1,6 @@
+{
+  "name": "RekamLapangan",
+  "description": "Dashboard pelaporan dokumentasi proyek lapangan untuk survey, instalasi tiang (install pole), dan perapihan kabel lengkap dengan koordinat lokasi serta ekspor PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
