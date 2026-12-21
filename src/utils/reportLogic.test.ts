@@ -11,7 +11,6 @@ import {
   getReportPhotos,
   getTotalPhotoCount,
   hasActiveFilters,
-  projectReportsToMap,
   validateCoordinates,
 } from './reportLogic';
 import { ProjectReport, ReportCategory } from '../types/report';
@@ -146,19 +145,6 @@ test('formatting helpers return accurate Indonesian dates, coords, and maps URLs
     }),
     true,
   );
-});
-
-test('projectReportsToMap projects pins within padded percentage bounds', () => {
-  const { pins } = projectReportsToMap(sampleReports, 10);
-  assert.equal(pins.length, 3);
-  for (const pin of pins) {
-    assert.ok(pin.xPercent >= 10 && pin.xPercent <= 90);
-    assert.ok(pin.yPercent >= 10 && pin.yPercent <= 90);
-  }
-  const single = projectReportsToMap([sampleReports[0]], 12);
-  assert.equal(single.pins.length, 1);
-  assert.ok(Number.isFinite(single.pins[0].xPercent));
-  assert.ok(Number.isFinite(single.pins[0].yPercent));
 });
 
 test('getReportPhotos and getTotalPhotoCount handle multi-photo, legacy single-photo, and empty reports', () => {

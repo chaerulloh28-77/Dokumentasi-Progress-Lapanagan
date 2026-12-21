@@ -3,7 +3,6 @@ import {
   FileText,
   Images,
   LayoutDashboard,
-  MapPin,
   X,
 } from 'lucide-react';
 import { ActiveView, ReportSummaryStats } from '../types/report';
@@ -23,7 +22,6 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
   { id: 'gallery', label: 'Galeri Dokumentasi', icon: Images },
-  { id: 'map', label: 'Peta Koordinat', icon: MapPin },
   { id: 'pdfs', label: 'Arsip PDF', icon: FileText },
 ];
 

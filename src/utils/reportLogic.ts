@@ -6,19 +6,6 @@ import {
   ReportSummaryStats,
 } from '../types/report';
 
-export interface ProjectedPin {
-  report: ProjectReport;
-  xPercent: number;
-  yPercent: number;
-}
-
-export interface MapBounds {
-  minLat: number;
-  maxLat: number;
-  minLng: number;
-  maxLng: number;
-}
-
 export function filterReports(
   reports: ProjectReport[],
   filters: ReportFilterState,
@@ -173,68 +160,6 @@ export function generateNextReportCode(existingReports: ProjectReport[]): string
     }
   }
   return `DOC-${String(maxNumber + 1).padStart(3, '0')}`;
-}
-
-export function projectReportsToMap(
-  reports: ProjectReport[],
-  paddingPercent = 12,
-): { pins: ProjectedPin[]; bounds: MapBounds } {
-  if (reports.length === 0) {
-    return {
-      pins: [],
-      bounds: {
-        minLat: -6.32,
-        maxLat: -6.18,
-        minLng: 106.78,
-        maxLng: 106.90,
-      },
-    };
-  }
-
-  let minLat = reports[0].latitude;
-  let maxLat = reports[0].latitude;
-  let minLng = reports[0].longitude;
-  let maxLng = reports[0].longitude;
-
-  for (const item of reports) {
-    if (item.latitude < minLat) minLat = item.latitude;
-    if (item.latitude > maxLat) maxLat = item.latitude;
-    if (item.longitude < minLng) minLng = item.longitude;
-    if (item.longitude > maxLng) maxLng = item.longitude;
-  }
-
-  const latSpan = maxLat - minLat;
-  const lngSpan = maxLng - minLng;
-
-  // Give single or closely grouped coordinates a readable viewport span
-  const effectiveLatMin = latSpan < 0.002 ? minLat - 0.005 : minLat;
-  const effectiveLatMax = latSpan < 0.002 ? maxLat + 0.005 : maxLat;
-  const effectiveLngMin = lngSpan < 0.002 ? minLng - 0.005 : minLng;
-  const effectiveLngMax = lngSpan < 0.002 ? maxLng + 0.005 : maxLng;
-
-  const usableSpan = 100 - paddingPercent * 2;
-
-  const pins = reports.map((report) => {
-    const xNorm =
-      (report.longitude - effectiveLngMin) / (effectiveLngMax - effectiveLngMin);
-    const yNorm =
-      (effectiveLatMax - report.latitude) / (effectiveLatMax - effectiveLatMin);
-    return {
-      report,
-      xPercent: paddingPercent + xNorm * usableSpan,
-      yPercent: paddingPercent + yNorm * usableSpan,
-    };
-  });
-
-  return {
-    pins,
-    bounds: {
-      minLat: effectiveLatMin,
-      maxLat: effectiveLatMax,
-      minLng: effectiveLngMin,
-      maxLng: effectiveLngMax,
-    },
-  };
 }
 
 export function hasActiveFilters(filters: ReportFilterState): boolean {

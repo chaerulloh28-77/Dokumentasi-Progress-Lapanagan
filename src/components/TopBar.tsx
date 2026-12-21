@@ -12,7 +12,6 @@ interface TopBarProps {
 const VIEW_TITLES: Record<ActiveView, string> = {
   overview: 'Ringkasan',
   gallery: 'Galeri Dokumentasi',
-  map: 'Peta Koordinat',
   pdfs: 'Arsip PDF',
 };
 

@@ -26,7 +26,7 @@ export interface ProjectReport {
   createdAt: string;
 }
 
-export type ActiveView = 'overview' | 'gallery' | 'map' | 'pdfs';
+export type ActiveView = 'overview' | 'gallery' | 'pdfs';
 
 export type ViewLayout = 'grid' | 'table';
 

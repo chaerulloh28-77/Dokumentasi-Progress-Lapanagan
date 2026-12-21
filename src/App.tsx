@@ -32,7 +32,6 @@ import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { FilterBar } from './components/FilterBar';
 import { OverviewMetrics } from './components/OverviewMetrics';
-import { CoordinateMap } from './components/CoordinateMap';
 import { ReportCard } from './components/ReportCard';
 import { ReportTable } from './components/ReportTable';
 import { PdfArchiveView } from './components/PdfArchiveView';
@@ -294,33 +293,6 @@ export default function App() {
                   />
                 )}
               </div>
-
-              {filteredReports.length > 0 && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-base font-semibold text-slate-900">
-                        Sebaran Lokasi & Koordinat
-                      </h2>
-                      <p className="text-xs text-slate-500">
-                        Plot koordinat GPS relatif berdasarkan titik laporan yang sedang difilter.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveView('map')}
-                      className="text-xs font-medium text-blue-700 hover:underline whitespace-nowrap shrink-0"
-                    >
-                      Perbesar peta →
-                    </button>
-                  </div>
-                  <CoordinateMap
-                    reports={filteredReports}
-                    onOpenDetail={setSelectedReport}
-                    compact
-                  />
-                </div>
-              )}
             </>
           )}
 
@@ -348,23 +320,6 @@ export default function App() {
                   ))}
                 </div>
               ) : (
-                <ReportTable
-                  reports={filteredReports}
-                  onOpenDetail={setSelectedReport}
-                  onEdit={openEditModal}
-                  onDelete={handleDeleteReport}
-                />
-              )}
-            </div>
-          )}
-
-          {activeView === 'map' && (
-            <div className="space-y-4">
-              <CoordinateMap
-                reports={filteredReports}
-                onOpenDetail={setSelectedReport}
-              />
-              {filteredReports.length > 0 && (
                 <ReportTable
                   reports={filteredReports}
                   onOpenDetail={setSelectedReport}
