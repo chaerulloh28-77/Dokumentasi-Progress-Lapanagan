@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
+  Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   ExternalLink,
@@ -16,9 +19,8 @@ import {
   buildGoogleMapsUrl,
   formatCoordinates,
   formatDateIndonesian,
-  formatFileSize,
+  getReportPhotos,
 } from '../utils/reportLogic';
-import { getBlob } from '../utils/storage';
 import {
   generateSingleReportPdfBlob,
   triggerBlobDownload,
@@ -44,11 +46,13 @@ export function ReportDetailModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
   useEffect(() => {
     setConfirmDelete(false);
     setShowPdfPreview(false);
     setPdfUrl(null);
+    setActivePhotoIndex(0);
   }, [report?.id]);
 
   useEffect(() => {
@@ -59,16 +63,7 @@ export function ReportDetailModal({
     const loadPdf = async () => {
       setPdfLoading(true);
       try {
-        let blob: Blob | null = null;
-        if (
-          report.pdfAttachment?.storageKey &&
-          report.pdfAttachment.storageKey !== 'seed'
-        ) {
-          blob = await getBlob(report.pdfAttachment.storageKey);
-        }
-        if (!blob) {
-          blob = await generateSingleReportPdfBlob(report);
-        }
+        const blob = await generateSingleReportPdfBlob(report);
         if (!active) return;
         objectUrl = URL.createObjectURL(blob);
         setPdfUrl(objectUrl);
@@ -103,19 +98,8 @@ export function ReportDetailModal({
   const handleDownloadPdf = async () => {
     setPdfLoading(true);
     try {
-      let blob: Blob | null = null;
-      const targetName =
-        report.pdfAttachment?.fileName || `${report.code}_Dokumentasi.pdf`;
-
-      if (
-        report.pdfAttachment?.storageKey &&
-        report.pdfAttachment.storageKey !== 'seed'
-      ) {
-        blob = await getBlob(report.pdfAttachment.storageKey);
-      }
-      if (!blob) {
-        blob = await generateSingleReportPdfBlob(report);
-      }
+      const blob = await generateSingleReportPdfBlob(report);
+      const targetName = `${report.code}_Dokumentasi.pdf`;
       triggerBlobDownload(blob, targetName);
     } finally {
       setPdfLoading(false);
@@ -177,19 +161,94 @@ export function ReportDetailModal({
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {!showPdfPreview ? (
             <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-5">
-              <div className="space-y-3">
-                <div className="aspect-[4/3] w-full overflow-hidden rounded-lg bg-slate-100 border border-slate-200">
-                  <img
-                    src={report.photoUrl}
-                    alt={report.title}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <p className="text-sm leading-relaxed text-slate-700">
-                  {report.notes || 'Tidak ada catatan tambahan untuk dokumentasi ini.'}
-                </p>
-              </div>
+              {(() => {
+                const photos = getReportPhotos(report);
+                const safeIndex = Math.min(activePhotoIndex, Math.max(0, photos.length - 1));
+                const currentPhoto = photos[safeIndex];
+                return (
+                  <div className="space-y-3">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
+                      {currentPhoto ? (
+                        <img
+                          src={currentPhoto}
+                          alt={`${report.title} — Foto ${safeIndex + 1}`}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center gap-2 p-6 text-center">
+                          <Camera className="h-8 w-8" aria-hidden="true" />
+                          <span className="text-xs text-slate-500">
+                            Belum ada foto diunggah
+                          </span>
+                        </div>
+                      )}
+
+                      {photos.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActivePhotoIndex(
+                                (safeIndex - 1 + photos.length) % photos.length,
+                              )
+                            }
+                            aria-label="Foto sebelumnya"
+                            className="absolute left-2.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-slate-900/65 text-white hover:bg-slate-900 flex items-center justify-center transition-colors"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActivePhotoIndex((safeIndex + 1) % photos.length)
+                            }
+                            aria-label="Foto berikutnya"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-slate-900/65 text-white hover:bg-slate-900 flex items-center justify-center transition-colors"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
+                          <span className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded bg-slate-900/70 font-mono text-[11px] tabular-nums text-white">
+                            {safeIndex + 1} / {photos.length}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {photos.length > 1 && (
+                      <div
+                        className="flex items-center gap-2 overflow-x-auto pb-1"
+                        aria-label="Pilih foto dokumentasi"
+                      >
+                        {photos.map((thumb, idx) => (
+                          <button
+                            key={`${idx}-${thumb.slice(-14)}`}
+                            type="button"
+                            onClick={() => setActivePhotoIndex(idx)}
+                            aria-label={`Tampilkan foto ${idx + 1}`}
+                            aria-pressed={idx === safeIndex}
+                            className={`relative h-14 w-20 shrink-0 rounded-md overflow-hidden border-2 transition-colors ${
+                              idx === safeIndex
+                                ? 'border-blue-700'
+                                : 'border-transparent opacity-75 hover:opacity-100'
+                            }`}
+                          >
+                            <img
+                              src={thumb}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <p className="text-sm leading-relaxed text-slate-700">
+                      {report.notes || 'Tidak ada catatan tambahan untuk dokumentasi ini.'}
+                    </p>
+                  </div>
+                );
+              })()}
 
               <div className="space-y-4">
                 <dl className="divide-y divide-slate-100 border border-slate-200 rounded-lg bg-slate-50/70">
@@ -256,18 +315,9 @@ export function ReportDetailModal({
                       <div className="flex items-center gap-2 text-xs text-slate-800">
                         <FileText className="h-4 w-4 text-blue-700 shrink-0" />
                         <span className="font-mono truncate">
-                          {report.pdfAttachment?.fileName ||
-                            `${report.code}_Dokumentasi.pdf (otomatis)`}
+                          {`${report.code}_Dokumentasi.pdf`}
                         </span>
                       </div>
-                      {report.pdfAttachment && (
-                        <p className="text-[11px] text-slate-500">
-                          Ukuran: {formatFileSize(report.pdfAttachment.fileSizeBytes)}
-                          {report.pdfAttachment.seedSummary
-                            ? ` · ${report.pdfAttachment.seedSummary}`
-                            : ''}
-                        </p>
-                      )}
                       <div className="flex flex-wrap gap-2 pt-1">
                         <button
                           type="button"

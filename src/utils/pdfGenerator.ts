@@ -12,6 +12,7 @@ import {
   formatCoordinates,
   formatDateIndonesian,
   formatDateRangeLabel,
+  getReportPhotos,
 } from './reportLogic';
 
 async function imageUrlToJpegDataUrl(url: string): Promise<string | null> {
@@ -167,7 +168,7 @@ export async function generateProjectPdfReport(
 
     autoTable(doc, {
       startY: cursorY,
-      head: [['Kode', 'Tanggal', 'Kategori', 'Judul & Lokasi', 'Koordinat (Lat, Lng)', 'Petugas', 'PDF']],
+      head: [['Kode', 'Tanggal', 'Kategori', 'Judul & Lokasi', 'Koordinat (Lat, Lng)', 'Petugas']],
       body: reports.map((item) => [
         item.code,
         formatDateIndonesian(item.date),
@@ -175,7 +176,6 @@ export async function generateProjectPdfReport(
         `${item.title}\n${item.locationName} (${item.area})`,
         formatCoordinates(item.latitude, item.longitude),
         item.inspector,
-        item.pdfAttachment ? 'Ada' : '-',
       ]),
       styles: {
         font: 'helvetica',
@@ -199,16 +199,38 @@ export async function generateProjectPdfReport(
         1: { cellWidth: 21 },
         2: { cellWidth: 24 },
         4: { font: 'courier', fontSize: 7.3 },
-        6: { cellWidth: 11, halign: 'center' },
       },
       margin: { left: 14, right: 14, bottom: 18 },
     });
   }
 
-  // Photo Documentation Pages
+  // Photo Documentation Pages (includes all photos per report)
   if (options.includePhotos && reports.length > 0) {
+    const photoItems: Array<{
+      report: ProjectReport;
+      src: string;
+      photoIdx: number;
+      photoTotal: number;
+    }> = [];
+
+    for (const item of reports) {
+      const photos = getReportPhotos(item);
+      if (photos.length === 0) {
+        photoItems.push({ report: item, src: '', photoIdx: 1, photoTotal: 0 });
+      } else {
+        photos.forEach((src, idx) => {
+          photoItems.push({
+            report: item,
+            src,
+            photoIdx: idx + 1,
+            photoTotal: photos.length,
+          });
+        });
+      }
+    }
+
     const encodedImages = await Promise.all(
-      reports.map((item) => imageUrlToJpegDataUrl(item.photoUrl)),
+      photoItems.map((entry) => imageUrlToJpegDataUrl(entry.src)),
     );
 
     const cols = options.orientation === 'landscape' ? 2 : 1;
@@ -217,7 +239,7 @@ export async function generateProjectPdfReport(
     const cardW = cols === 2 ? (pageWidth - 28 - colGap) / 2 : pageWidth - 28;
     const perPage = 2;
 
-    for (let i = 0; i < reports.length; i += 1) {
+    for (let i = 0; i < photoItems.length; i += 1) {
       const slotOnPage = i % perPage;
       if (slotOnPage === 0) {
         doc.addPage();
@@ -229,7 +251,7 @@ export async function generateProjectPdfReport(
         doc.line(14, 18, pageWidth - 14, 18);
       }
 
-      const item = reports[i];
+      const { report: item, photoIdx, photoTotal } = photoItems[i];
       const imgData = encodedImages[i];
       const x = cols === 2 ? 14 + slotOnPage * (cardW + colGap) : 14;
       const y = cols === 2 ? 24 : 24 + slotOnPage * (cardHeight + 10);
@@ -264,10 +286,14 @@ export async function generateProjectPdfReport(
       const textY = cols === 2 ? imgY + imgH + 6 : y + 10;
       const textMaxW = cols === 2 ? cardW - imgPadding * 2 : cardW - imgW - 14;
 
+      const photoLabel = photoTotal > 1 ? ` (Foto ${photoIdx}/${photoTotal})` : '';
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
       doc.setTextColor(15, 23, 42);
-      const titleLines = doc.splitTextToSize(`${item.code} — ${item.title}`, textMaxW);
+      const titleLines = doc.splitTextToSize(
+        `${item.code} — ${item.title}${photoLabel}`,
+        textMaxW,
+      );
       doc.text(titleLines.slice(0, 2), textX, textY);
 
       let metaY = textY + Math.min(2, titleLines.length) * 4.5 + 1.5;
@@ -349,9 +375,12 @@ export async function generateSingleReportPdfBlob(report: ProjectReport): Promis
   doc.text(doc.splitTextToSize(report.title, pageWidth - 28), 14, y);
   y += 12;
 
-  const imgData = await imageUrlToJpegDataUrl(report.photoUrl);
-  if (imgData) {
-    doc.addImage(imgData, 'JPEG', 14, y, pageWidth - 28, 105, undefined, 'FAST');
+  const photos = getReportPhotos(report);
+  const encodedPhotos = await Promise.all(photos.map((src) => imageUrlToJpegDataUrl(src)));
+  const coverImg = encodedPhotos[0] ?? null;
+
+  if (coverImg) {
+    doc.addImage(coverImg, 'JPEG', 14, y, pageWidth - 28, 105, undefined, 'FAST');
     y += 113;
   }
 
@@ -367,11 +396,8 @@ export async function generateSingleReportPdfBlob(report: ProjectReport): Promis
       ['Wilayah / Area', report.area],
       ['Koordinat GPS', formatCoordinates(report.latitude, report.longitude)],
       ['Petugas Lapangan', report.inspector],
+      ['Jumlah Foto', `${photos.length} foto dokumentasi`],
       ['Link Peta', buildGoogleMapsUrl(report.latitude, report.longitude)],
-      [
-        'Ringkasan Lampiran',
-        report.pdfAttachment?.seedSummary || report.pdfAttachment?.fileName || 'Tidak ada lampiran tambahan',
-      ],
       ['Catatan Teknis', report.notes || '-'],
     ],
     headStyles: {
@@ -388,6 +414,33 @@ export async function generateSingleReportPdfBlob(report: ProjectReport): Promis
     },
     margin: { left: 14, right: 14 },
   });
+
+  // Extra photo pages for reports with 2, 3, or more photos
+  const extraPhotos = encodedPhotos.slice(1).filter((img): img is string => Boolean(img));
+  if (extraPhotos.length > 0) {
+    for (let i = 0; i < extraPhotos.length; i += 2) {
+      doc.addPage();
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Lampiran Foto Tambahan — ${report.code}`, 14, 15);
+      doc.setDrawColor(226, 232, 240);
+      doc.line(14, 18, pageWidth - 14, 18);
+
+      const first = extraPhotos[i];
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Foto ${i + 2} dari ${photos.length}`, 14, 25);
+      doc.addImage(first, 'JPEG', 14, 28, pageWidth - 28, 108, undefined, 'FAST');
+
+      const second = extraPhotos[i + 1];
+      if (second) {
+        doc.text(`Foto ${i + 3} dari ${photos.length}`, 14, 148);
+        doc.addImage(second, 'JPEG', 14, 151, pageWidth - 28, 108, undefined, 'FAST');
+      }
+    }
+  }
 
   addPageFooters(doc, `Lampiran PDF ${report.code}`);
   return doc.output('blob');

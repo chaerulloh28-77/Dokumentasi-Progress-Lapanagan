@@ -2,12 +2,14 @@ import { CATEGORY_META, ReportCategory, ReportSummaryStats } from '../types/repo
 
 interface OverviewMetricsProps {
   stats: ReportSummaryStats;
+  totalPhotos?: number;
   activeCategory: 'all' | ReportCategory;
   onSelectCategory: (category: 'all' | ReportCategory) => void;
 }
 
 export function OverviewMetrics({
   stats,
+  totalPhotos = 0,
   activeCategory,
   onSelectCategory,
 }: OverviewMetricsProps) {
@@ -26,7 +28,7 @@ export function OverviewMetrics({
       key: 'all',
       label: 'Total Dokumentasi',
       value: stats.total,
-      detail: `${stats.uniqueAreasCount} wilayah · ${stats.withPdfCount} PDF`,
+      detail: `${totalPhotos} foto · ${stats.uniqueAreasCount} wilayah`,
       percent: 100,
       barColor: 'bg-slate-900',
     },

@@ -4,17 +4,6 @@ export enum ReportCategory {
   PERAPIHAN_KABEL = 'perapihan_kabel',
 }
 
-export interface PdfAttachment {
-  id: string;
-  fileName: string;
-  fileSizeBytes: number;
-  uploadedAt: string;
-  /** Key in IndexedDB if user-uploaded, or 'seed' when dynamically synthesized */
-  storageKey?: string;
-  /** Optional summary text rendered when dynamically generating sample PDF */
-  seedSummary?: string;
-}
-
 export interface ProjectReport {
   id: string;
   code: string;
@@ -28,11 +17,12 @@ export interface ProjectReport {
   longitude: number;
   inspector: string;
   notes: string;
-  /** Root-relative asset path or compressed data URL */
+  /** Cover photo URL or compressed data URL (mirrors photos[0] when present) */
   photoUrl: string;
+  /** Multiple uploaded photos (supports 3 or more photos per documentation entry) */
+  photos?: string[];
   /** Optional IndexedDB key if user uploaded a high-res photo */
   photoStorageKey?: string;
-  pdfAttachment?: PdfAttachment | null;
   createdAt: string;
 }
 
@@ -52,7 +42,6 @@ export interface ReportSummaryStats {
   surveyCount: number;
   installPoleCount: number;
   cableTidyingCount: number;
-  withPdfCount: number;
   uniqueAreasCount: number;
 }
 

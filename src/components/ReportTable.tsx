@@ -1,9 +1,10 @@
-import { ExternalLink, FileText, Pencil, Trash2 } from 'lucide-react';
+import { Camera, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { CATEGORY_META, ProjectReport } from '../types/report';
 import {
   buildGoogleMapsUrl,
   formatCoordinates,
   formatDateIndonesian,
+  getReportPhotos,
 } from '../utils/reportLogic';
 
 interface ReportTableProps {
@@ -22,7 +23,7 @@ export function ReportTable({
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[740px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
               <th className="py-3 pl-4 pr-3">Kode</th>
@@ -31,13 +32,14 @@ export function ReportTable({
               <th className="py-3 px-3">Tanggal</th>
               <th className="py-3 px-3">Lokasi & Area</th>
               <th className="py-3 px-3">Koordinat GPS</th>
-              <th className="py-3 px-3">Lampiran</th>
               <th className="py-3 pl-3 pr-4 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {reports.map((report) => {
               const category = CATEGORY_META[report.category];
+              const photos = getReportPhotos(report);
+              const coverPhoto = photos[0] || '';
               return (
                 <tr
                   key={report.id}
@@ -52,15 +54,26 @@ export function ReportTable({
                       onClick={() => onOpenDetail(report)}
                       className="flex items-center gap-3 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
                     >
-                      <img
-                        src={report.photoUrl}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        className="h-10 w-14 rounded object-cover bg-slate-100 shrink-0"
-                      />
-                      <span className="font-medium text-slate-900 group-hover:text-blue-700 line-clamp-1 max-w-[210px]">
-                        {report.title}
-                      </span>
+                      {coverPhoto ? (
+                        <img
+                          src={coverPhoto}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="h-10 w-14 rounded object-cover bg-slate-100 shrink-0"
+                        />
+                      ) : (
+                        <div className="h-10 w-14 rounded bg-slate-100 flex items-center justify-center text-slate-400 shrink-0">
+                          <Camera className="h-4 w-4" aria-hidden="true" />
+                        </div>
+                      )}
+                      <div className="min-w-0 max-w-[210px]">
+                        <span className="block font-medium text-slate-900 group-hover:text-blue-700 truncate">
+                          {report.title}
+                        </span>
+                        <span className="block font-mono text-[11px] tabular-nums text-slate-500">
+                          {photos.length} foto
+                        </span>
+                      </div>
                     </button>
                   </td>
                   <td className={`py-2.5 px-3 text-xs font-medium whitespace-nowrap ${category.textColor}`}>
@@ -83,20 +96,6 @@ export function ReportTable({
                       {formatCoordinates(report.latitude, report.longitude)}
                       <ExternalLink className="h-3 w-3 text-slate-400" aria-hidden="true" />
                     </a>
-                  </td>
-                  <td className="py-2.5 px-3 text-xs whitespace-nowrap">
-                    {report.pdfAttachment ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenDetail(report)}
-                        className="inline-flex items-center gap-1 font-medium text-blue-700 hover:text-blue-900"
-                      >
-                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                        PDF
-                      </button>
-                    ) : (
-                      <span className="text-slate-400">-</span>
-                    )}
                   </td>
                   <td className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">

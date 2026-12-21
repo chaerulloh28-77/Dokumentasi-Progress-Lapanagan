@@ -7,8 +7,9 @@ import {
   formatCoordinates,
   formatDateIndonesian,
   formatDateRangeLabel,
-  formatFileSize,
   generateNextReportCode,
+  getReportPhotos,
+  getTotalPhotoCount,
   hasActiveFilters,
   projectReportsToMap,
   validateCoordinates,
@@ -29,12 +30,6 @@ const sampleReports: ProjectReport[] = [
     inspector: 'Rizal Pratama',
     notes: 'Jalur aman untuk pemasangan tiang 9 meter',
     photoUrl: '/a.jpg',
-    pdfAttachment: {
-      id: 'pdf-1',
-      fileName: 'survey-sudirman.pdf',
-      fileSizeBytes: 204800,
-      uploadedAt: '2026-12-01T08:00:00Z',
-    },
     createdAt: '2026-12-01T08:00:00Z',
   },
   {
@@ -50,7 +45,6 @@ const sampleReports: ProjectReport[] = [
     inspector: 'Dedi Kurniawan',
     notes: 'Pondasi beton sudah kering 100%',
     photoUrl: '/b.jpg',
-    pdfAttachment: null,
     createdAt: '2026-12-08T10:30:00Z',
   },
   {
@@ -66,12 +60,6 @@ const sampleReports: ProjectReport[] = [
     inspector: 'Andi Saputra',
     notes: 'Slack loop dan ODP sudah ditata rapi',
     photoUrl: '/c.jpg',
-    pdfAttachment: {
-      id: 'pdf-2',
-      fileName: 'kabel-margonda.pdf',
-      fileSizeBytes: 1572864,
-      uploadedAt: '2026-12-15T14:00:00Z',
-    },
     createdAt: '2026-12-15T14:00:00Z',
   },
 ];
@@ -116,13 +104,12 @@ test('filterReports filters by category, date range, and search query', () => {
   );
 });
 
-test('calculateSummaryStats aggregates category and PDF totals correctly', () => {
+test('calculateSummaryStats aggregates category and area totals correctly', () => {
   const stats = calculateSummaryStats(sampleReports);
   assert.equal(stats.total, 3);
   assert.equal(stats.surveyCount, 1);
   assert.equal(stats.installPoleCount, 1);
   assert.equal(stats.cableTidyingCount, 1);
-  assert.equal(stats.withPdfCount, 2);
   assert.equal(stats.uniqueAreasCount, 2);
 });
 
@@ -134,7 +121,7 @@ test('validateCoordinates enforces valid numeric lat/lng boundaries', () => {
   assert.equal(validateCoordinates('-6.2', '185').valid, false);
 });
 
-test('formatting helpers return accurate Indonesian dates, coords, sizes, and maps URLs', () => {
+test('formatting helpers return accurate Indonesian dates, coords, and maps URLs', () => {
   assert.equal(formatCoordinates(-6.2241, 106.8095), '-6.224100, 106.809500');
   assert.equal(
     buildGoogleMapsUrl(-6.2241, 106.8095),
@@ -145,9 +132,6 @@ test('formatting helpers return accurate Indonesian dates, coords, sizes, and ma
     formatDateRangeLabel('2026-12-01', '2026-12-15'),
     '01 Des 2026 – 15 Des 2026',
   );
-  assert.equal(formatFileSize(512), '512 B');
-  assert.equal(formatFileSize(204800), '200.0 KB');
-  assert.equal(formatFileSize(1572864), '1.50 MB');
   assert.equal(generateNextReportCode(sampleReports), 'DOC-004');
   assert.equal(
     hasActiveFilters({ category: 'all', startDate: '', endDate: '', searchQuery: '  ' }),
@@ -175,4 +159,21 @@ test('projectReportsToMap projects pins within padded percentage bounds', () => 
   assert.equal(single.pins.length, 1);
   assert.ok(Number.isFinite(single.pins[0].xPercent));
   assert.ok(Number.isFinite(single.pins[0].yPercent));
+});
+
+test('getReportPhotos and getTotalPhotoCount handle multi-photo, legacy single-photo, and empty reports', () => {
+  const multiReport: ProjectReport = {
+    ...sampleReports[0],
+    photos: ['/p1.jpg', '/p2.jpg', '/p3.jpg', '/p4.jpg'],
+  };
+  const emptyReport: ProjectReport = {
+    ...sampleReports[1],
+    photoUrl: '',
+    photos: [],
+  };
+
+  assert.deepEqual(getReportPhotos(multiReport), ['/p1.jpg', '/p2.jpg', '/p3.jpg', '/p4.jpg']);
+  assert.deepEqual(getReportPhotos(sampleReports[2]), ['/c.jpg']);
+  assert.deepEqual(getReportPhotos(emptyReport), []);
+  assert.equal(getTotalPhotoCount([multiReport, sampleReports[2], emptyReport]), 5);
 });

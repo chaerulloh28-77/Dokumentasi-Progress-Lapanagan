@@ -14,11 +14,10 @@ import {
   filterReports,
   formatCoordinates,
   formatDateRangeLabel,
+  getTotalPhotoCount,
   hasActiveFilters,
 } from './utils/reportLogic';
 import {
-  deleteBlob,
-  getBlob,
   loadExportLogs,
   loadReports,
   saveExportLogs,
@@ -87,12 +86,15 @@ export default function App() {
   const allStats = useMemo(() => calculateSummaryStats(reports), [reports]);
 
   // Period/search-window stats ignoring category filter so KPI cards & tabs stay clickable
-  const periodStats = useMemo(() => {
+  const { periodStats, periodPhotoCount } = useMemo(() => {
     const baseFiltered = filterReports(reports, {
       ...filters,
       category: 'all',
     });
-    return calculateSummaryStats(baseFiltered);
+    return {
+      periodStats: calculateSummaryStats(baseFiltered),
+      periodPhotoCount: getTotalPhotoCount(baseFiltered),
+    };
   }, [reports, filters]);
 
   const categoryCounts = useMemo(
@@ -121,12 +123,6 @@ export default function App() {
   };
 
   const handleDeleteReport = (target: ProjectReport) => {
-    if (
-      target.pdfAttachment?.storageKey &&
-      target.pdfAttachment.storageKey !== 'seed'
-    ) {
-      void deleteBlob(target.pdfAttachment.storageKey);
-    }
     setReports((prev) => prev.filter((r) => r.id !== target.id));
     setSelectedReport(null);
     showToast(`Laporan ${target.code} telah dihapus.`);
@@ -141,18 +137,8 @@ export default function App() {
   };
 
   const handleDownloadSinglePdf = async (report: ProjectReport) => {
-    let blob: Blob | null = null;
-    if (
-      report.pdfAttachment?.storageKey &&
-      report.pdfAttachment.storageKey !== 'seed'
-    ) {
-      blob = await getBlob(report.pdfAttachment.storageKey);
-    }
-    if (!blob) {
-      blob = await generateSingleReportPdfBlob(report);
-    }
-    const fileName =
-      report.pdfAttachment?.fileName || `${report.code}_Dokumentasi.pdf`;
+    const blob = await generateSingleReportPdfBlob(report);
+    const fileName = `${report.code}_Dokumentasi.pdf`;
     triggerBlobDownload(blob, fileName);
     showToast(`Mengunduh ${fileName}`);
   };
@@ -259,6 +245,7 @@ export default function App() {
             <>
               <OverviewMetrics
                 stats={periodStats}
+                totalPhotos={periodPhotoCount}
                 activeCategory={filters.category}
                 onSelectCategory={(category) =>
                   setFilters((prev) => ({ ...prev, category }))

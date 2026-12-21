@@ -86,11 +86,6 @@ export function Sidebar({
                   {stats.total}
                 </span>
               )}
-              {item.id === 'pdfs' && (
-                <span className="ml-auto font-mono text-xs tabular-nums text-slate-500">
-                  {stats.withPdfCount}
-                </span>
-              )}
             </button>
           );
         })}

@@ -1,10 +1,11 @@
 import { useState, useMemo } from 'react';
-import { ExternalLink, MapPin } from 'lucide-react';
+import { Camera, ExternalLink, MapPin } from 'lucide-react';
 import { CATEGORY_META, ProjectReport, ReportCategory } from '../types/report';
 import {
   buildGoogleMapsUrl,
   formatCoordinates,
   formatDateIndonesian,
+  getReportPhotos,
   projectReportsToMap,
 } from '../utils/reportLogic';
 
@@ -191,13 +192,17 @@ export function CoordinateMap({
       <div className="flex flex-col justify-between p-4 bg-white">
         {selectedPin ? (
           <div className="space-y-3">
-            <div className="aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100 border border-slate-200">
-              <img
-                src={selectedPin.report.photoUrl}
-                alt={selectedPin.report.title}
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
+            <div className="aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
+              {getReportPhotos(selectedPin.report)[0] ? (
+                <img
+                  src={getReportPhotos(selectedPin.report)[0]}
+                  alt={selectedPin.report.title}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Camera className="h-7 w-7" aria-hidden="true" />
+              )}
             </div>
 
             <div>

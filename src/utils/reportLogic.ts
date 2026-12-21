@@ -69,13 +69,11 @@ export function calculateSummaryStats(reports: ProjectReport[]): ReportSummarySt
   let surveyCount = 0;
   let installPoleCount = 0;
   let cableTidyingCount = 0;
-  let withPdfCount = 0;
 
   for (const item of reports) {
     if (item.category === ReportCategory.SURVEY) surveyCount += 1;
     if (item.category === ReportCategory.INSTALL_POLE) installPoleCount += 1;
     if (item.category === ReportCategory.PERAPIHAN_KABEL) cableTidyingCount += 1;
-    if (item.pdfAttachment) withPdfCount += 1;
     if (item.area.trim()) areas.add(item.area.trim().toLowerCase());
   }
 
@@ -84,7 +82,6 @@ export function calculateSummaryStats(reports: ProjectReport[]): ReportSummarySt
     surveyCount,
     installPoleCount,
     cableTidyingCount,
-    withPdfCount,
     uniqueAreasCount: areas.size,
   };
 }
@@ -149,12 +146,6 @@ export function formatDateIndonesian(isoDate: string): string {
   ];
   const monthLabel = months[month - 1] ?? String(month);
   return `${String(day).padStart(2, '0')} ${monthLabel} ${year}`;
-}
-
-export function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export function formatDateRangeLabel(startDate: string, endDate: string): string {
@@ -253,4 +244,18 @@ export function hasActiveFilters(filters: ReportFilterState): boolean {
     Boolean(filters.endDate) ||
     filters.searchQuery.trim().length > 0
   );
+}
+
+export function getReportPhotos(report: ProjectReport): string[] {
+  if (Array.isArray(report.photos) && report.photos.length > 0) {
+    return report.photos.filter((p) => typeof p === 'string' && p.trim().length > 0);
+  }
+  if (report.photoUrl && report.photoUrl.trim().length > 0) {
+    return [report.photoUrl];
+  }
+  return [];
+}
+
+export function getTotalPhotoCount(reports: ProjectReport[]): number {
+  return reports.reduce((sum, report) => sum + getReportPhotos(report).length, 0);
 }

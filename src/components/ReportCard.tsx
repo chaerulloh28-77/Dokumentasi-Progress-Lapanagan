@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import { Copy, Check, FileText, MapPin, Camera } from 'lucide-react';
+import { Copy, Check, MapPin, Camera, Images } from 'lucide-react';
 import { CATEGORY_META, ProjectReport } from '../types/report';
-import { formatCoordinates, formatDateIndonesian } from '../utils/reportLogic';
+import {
+  formatCoordinates,
+  formatDateIndonesian,
+  getReportPhotos,
+} from '../utils/reportLogic';
 
 interface ReportCardProps {
   report: ProjectReport;
@@ -13,6 +17,8 @@ export function ReportCard({ report, onOpenDetail, onCopyCoords }: ReportCardPro
   const [imageError, setImageError] = useState(false);
   const [copied, setCopied] = useState(false);
   const category = CATEGORY_META[report.category];
+  const photos = getReportPhotos(report);
+  const coverPhoto = photos[0] || '';
 
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -29,9 +35,9 @@ export function ReportCard({ report, onOpenDetail, onCopyCoords }: ReportCardPro
         aria-label={`Lihat detail dokumentasi ${report.title}`}
         className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
       >
-        {!imageError && report.photoUrl ? (
+        {!imageError && coverPhoto ? (
           <img
-            src={report.photoUrl}
+            src={coverPhoto}
             alt={report.title}
             referrerPolicy="no-referrer"
             onError={() => setImageError(true)}
@@ -47,9 +53,17 @@ export function ReportCard({ report, onOpenDetail, onCopyCoords }: ReportCardPro
           className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-transparent"
           aria-hidden="true"
         />
-        <span className="absolute bottom-2.5 left-3 font-mono text-[11px] font-medium tabular-nums text-white/95">
-          {report.code} · {formatDateIndonesian(report.date)}
-        </span>
+        <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between gap-2 font-mono text-[11px] font-medium tabular-nums text-white/95">
+          <span>
+            {report.code} · {formatDateIndonesian(report.date)}
+          </span>
+          {photos.length > 1 && (
+            <span className="inline-flex items-center gap-1">
+              <Images className="h-3 w-3" aria-hidden="true" />
+              {photos.length} foto
+            </span>
+          )}
+        </div>
       </button>
 
       <div className="flex flex-1 flex-col p-4">
@@ -90,20 +104,13 @@ export function ReportCard({ report, onOpenDetail, onCopyCoords }: ReportCardPro
             </span>
           </button>
 
-          {report.pdfAttachment ? (
-            <button
-              type="button"
-              onClick={() => onOpenDetail(report)}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900 whitespace-nowrap shrink-0"
-            >
-              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-              PDF
-            </button>
-          ) : (
-            <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
-              Tanpa PDF
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={() => onOpenDetail(report)}
+            className="text-[11px] font-medium text-blue-700 hover:text-blue-900 whitespace-nowrap shrink-0"
+          >
+            Detail →
+          </button>
         </div>
       </div>
     </article>

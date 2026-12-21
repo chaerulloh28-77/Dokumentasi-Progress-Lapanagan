@@ -1,23 +1,23 @@
 import { useEffect, useState } from 'react';
 import {
-  FileText,
   ImagePlus,
   Loader2,
   Navigation,
+  Star,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
   CATEGORY_META,
-  PdfAttachment,
   ProjectReport,
   ReportCategory,
 } from '../types/report';
 import {
-  formatFileSize,
   generateNextReportCode,
+  getReportPhotos,
   validateCoordinates,
 } from '../utils/reportLogic';
-import { compressImageToDataUrl, storeBlob } from '../utils/storage';
+import { compressImageToDataUrl } from '../utils/storage';
 
 interface ReportFormModalProps {
   open: boolean;
@@ -43,9 +43,8 @@ export function ReportFormModal({
   const [longitude, setLongitude] = useState('');
   const [inspector, setInspector] = useState('');
   const [notes, setNotes] = useState('');
-  const [photoUrl, setPhotoUrl] = useState('');
-  const [pdfAttachment, setPdfAttachment] = useState<PdfAttachment | null>(null);
-  const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [photoUploading, setPhotoUploading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -53,7 +52,6 @@ export function ReportFormModal({
   useEffect(() => {
     if (!open) return;
     setErrorMsg(null);
-    setPendingPdfFile(null);
 
     if (editingReport) {
       setTitle(editingReport.title);
@@ -65,8 +63,7 @@ export function ReportFormModal({
       setLongitude(String(editingReport.longitude));
       setInspector(editingReport.inspector);
       setNotes(editingReport.notes);
-      setPhotoUrl(editingReport.photoUrl);
-      setPdfAttachment(editingReport.pdfAttachment ?? null);
+      setPhotos(getReportPhotos(editingReport));
     } else {
       setTitle('');
       setCategory(ReportCategory.SURVEY);
@@ -77,8 +74,7 @@ export function ReportFormModal({
       setLongitude('');
       setInspector('');
       setNotes('');
-      setPhotoUrl('');
-      setPdfAttachment(null);
+      setPhotos([]);
     }
   }, [open, editingReport]);
 
@@ -94,36 +90,43 @@ export function ReportFormModal({
   if (!open) return null;
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setErrorMsg('File foto harus berformat gambar (JPG, PNG, atau WebP).');
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const files = Array.from(fileList);
+    const invalidFile = files.find((f) => !f.type.startsWith('image/'));
+    if (invalidFile) {
+      setErrorMsg('Semua file foto harus berformat gambar (JPG, PNG, atau WebP).');
+      e.target.value = '';
       return;
     }
+
+    setPhotoUploading(true);
     try {
-      const dataUrl = await compressImageToDataUrl(file);
-      setPhotoUrl(dataUrl);
+      const compressed = await Promise.all(
+        files.map((file) => compressImageToDataUrl(file, 1024, 0.72)),
+      );
+      setPhotos((prev) => [...prev, ...compressed]);
       setErrorMsg(null);
     } catch {
-      setErrorMsg('Gagal memproses file foto yang dipilih.');
+      setErrorMsg('Gagal memproses sebagian file foto yang dipilih.');
+    } finally {
+      setPhotoUploading(false);
+      e.target.value = '';
     }
   };
 
-  const handlePdfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      setErrorMsg('Lampiran dokumen harus berformat PDF (.pdf).');
-      return;
-    }
-    setPendingPdfFile(file);
-    setPdfAttachment({
-      id: `pdf-${Date.now()}`,
-      fileName: file.name,
-      fileSizeBytes: file.size,
-      uploadedAt: new Date().toISOString(),
+  const handleRemovePhoto = (index: number) => {
+    setPhotos((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSetCoverPhoto = (index: number) => {
+    setPhotos((prev) => {
+      if (index <= 0 || index >= prev.length) return prev;
+      const next = [...prev];
+      const [selected] = next.splice(index, 1);
+      return [selected, ...next];
     });
-    setErrorMsg(null);
   };
 
   const handleUseCurrentGps = () => {
@@ -176,22 +179,6 @@ export function ReportFormModal({
 
     setSubmitting(true);
     try {
-      let finalPdf: PdfAttachment | null = pdfAttachment;
-      if (pendingPdfFile && finalPdf) {
-        const storageKey = `pdf_blob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await storeBlob(storageKey, pendingPdfFile);
-        finalPdf = {
-          ...finalPdf,
-          storageKey,
-        };
-      }
-
-      const defaultPhotoByCategory: Record<ReportCategory, string> = {
-        [ReportCategory.SURVEY]: '/src/assets/images/survey_corridor_route_1797810990473.jpg',
-        [ReportCategory.INSTALL_POLE]: '/src/assets/images/pole_install_fresh_1797810993141.jpg',
-        [ReportCategory.PERAPIHAN_KABEL]: '/src/assets/images/cable_tidy_odp_1797810992290.jpg',
-      };
-
       const savedReport: ProjectReport = {
         id: editingReport?.id ?? `rep-${Date.now()}`,
         code: editingReport?.code ?? generateNextReportCode(existingReports),
@@ -204,15 +191,15 @@ export function ReportFormModal({
         longitude: coordCheck.longitude,
         inspector: inspector.trim(),
         notes: notes.trim(),
-        photoUrl: photoUrl || defaultPhotoByCategory[category],
-        pdfAttachment: finalPdf,
+        photoUrl: photos[0] ?? '',
+        photos,
         createdAt: editingReport?.createdAt ?? new Date().toISOString(),
       };
 
       onSave(savedReport);
       onClose();
     } catch {
-      setErrorMsg('Terjadi kendala saat menyimpan file PDF lokal.');
+      setErrorMsg('Terjadi kendala saat menyimpan data laporan.');
     } finally {
       setSubmitting(false);
     }
@@ -390,68 +377,84 @@ export function ReportFormModal({
               />
             </div>
 
-            {/* Photo Upload */}
-            <div>
-              <label htmlFor="form-photo" className="block text-xs font-medium text-slate-700 mb-1">
-                Foto Dokumentasi
-              </label>
-              <label
-                htmlFor="form-photo"
-                className="flex items-center gap-2.5 h-24 px-3 border border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer overflow-hidden"
-              >
-                {photoUrl ? (
-                  <img
-                    src={photoUrl}
-                    alt="Pratinjau foto"
-                    className="h-18 w-24 rounded object-cover shrink-0 border border-slate-200"
-                  />
-                ) : (
-                  <ImagePlus className="h-6 w-6 text-slate-400 shrink-0" />
-                )}
-                <div className="min-w-0 text-xs">
-                  <p className="font-medium text-slate-800 truncate">
-                    {photoUrl ? 'Ganti foto lapangan' : 'Unggah foto (JPG/PNG)'}
-                  </p>
-                  <p className="text-slate-500 text-[11px]">
-                    Otomatis dioptimalkan untuk laporan PDF
-                  </p>
-                </div>
-              </label>
+            {/* Multi-Photo Upload (3+ photos) */}
+            <div className="sm:col-span-2 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="form-photo" className="text-xs font-medium text-slate-700">
+                  Foto Dokumentasi (dapat unggah 3 foto atau lebih)
+                </label>
+                <span className="font-mono text-[11px] tabular-nums text-slate-500">
+                  {photos.length} foto terpilih
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                {photos.map((src, idx) => (
+                  <div
+                    key={`${idx}-${src.slice(-16)}`}
+                    className="group relative aspect-[4/3] rounded-lg overflow-hidden border border-slate-200 bg-slate-100"
+                  >
+                    <img
+                      src={src}
+                      alt={`Foto dokumentasi ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-950/75 to-transparent"
+                      aria-hidden="true"
+                    />
+                    <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                      {idx !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetCoverPhoto(idx)}
+                          title="Jadikan foto utama"
+                          aria-label={`Jadikan foto ${idx + 1} sebagai utama`}
+                          className="h-6 w-6 rounded-md bg-white/90 text-slate-700 hover:bg-white hover:text-amber-600 flex items-center justify-center shadow-xs"
+                        >
+                          <Star className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(idx)}
+                        title="Hapus foto"
+                        aria-label={`Hapus foto ${idx + 1}`}
+                        className="h-6 w-6 rounded-md bg-white/90 text-slate-700 hover:bg-red-600 hover:text-white flex items-center justify-center shadow-xs"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <span className="absolute bottom-1.5 left-2 font-mono text-[10px] font-medium text-white">
+                      {idx === 0 ? 'Utama' : `Foto ${idx + 1}`}
+                    </span>
+                  </div>
+                ))}
+
+                <label
+                  htmlFor="form-photo"
+                  className="aspect-[4/3] flex flex-col items-center justify-center gap-1.5 p-2 text-center border border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100 hover:border-blue-400 cursor-pointer transition-colors"
+                >
+                  {photoUploading ? (
+                    <Loader2 className="h-5 w-5 text-blue-600 animate-spin" />
+                  ) : (
+                    <ImagePlus className="h-5 w-5 text-slate-400" />
+                  )}
+                  <span className="text-[11px] font-medium text-slate-700 leading-tight">
+                    {photos.length === 0 ? 'Pilih Foto (3+)' : 'Tambah Foto'}
+                  </span>
+                  <span className="text-[10px] text-slate-500 leading-tight">
+                    JPG / PNG / WebP
+                  </span>
+                </label>
+              </div>
+
               <input
                 id="form-photo"
                 type="file"
                 accept="image/*"
+                multiple
                 onChange={handlePhotoChange}
-                className="sr-only"
-              />
-            </div>
-
-            {/* PDF Attachment Upload */}
-            <div>
-              <label htmlFor="form-pdf" className="block text-xs font-medium text-slate-700 mb-1">
-                Lampiran Dokumen PDF (Opsional)
-              </label>
-              <label
-                htmlFor="form-pdf"
-                className="flex items-center gap-2.5 h-24 px-3 border border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer overflow-hidden"
-              >
-                <FileText className="h-6 w-6 text-blue-600 shrink-0" />
-                <div className="min-w-0 text-xs">
-                  <p className="font-medium text-slate-800 truncate">
-                    {pdfAttachment ? pdfAttachment.fileName : 'Pilih file PDF berita acara'}
-                  </p>
-                  <p className="text-slate-500 text-[11px]">
-                    {pdfAttachment
-                      ? formatFileSize(pdfAttachment.fileSizeBytes)
-                      : 'Tersimpan lokal di perangkat Anda'}
-                  </p>
-                </div>
-              </label>
-              <input
-                id="form-pdf"
-                type="file"
-                accept="application/pdf,.pdf"
-                onChange={handlePdfChange}
                 className="sr-only"
               />
             </div>

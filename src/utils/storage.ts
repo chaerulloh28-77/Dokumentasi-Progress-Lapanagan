@@ -4,8 +4,6 @@ const LEGACY_REPORTS_KEY = 'rekamlapangan_reports_v1';
 const LEGACY_EXPORT_LOGS_KEY = 'rekamlapangan_export_logs_v1';
 const REPORTS_KEY = 'rekamlapangan_reports_v2';
 const EXPORT_LOGS_KEY = 'rekamlapangan_export_logs_v2';
-const DB_NAME = 'rekamlapangan_blobs_v1';
-const STORE_NAME = 'files';
 
 export function loadReports(): ProjectReport[] {
   try {
@@ -49,76 +47,6 @@ export function saveExportLogs(logs: PdfExportLogEntry[]): void {
     window.localStorage.setItem(EXPORT_LOGS_KEY, JSON.stringify(logs.slice(0, 30)));
   } catch {
     // Ignore storage quota issues for export history.
-  }
-}
-
-function openBlobDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = window.indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME);
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-export async function storeBlob(key: string, blob: Blob): Promise<void> {
-  const db = await openBlobDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(blob, key);
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
-  });
-}
-
-export async function getBlob(key: string): Promise<Blob | null> {
-  try {
-    const db = await openBlobDb();
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get(key);
-      req.onsuccess = () => {
-        db.close();
-        resolve((req.result as Blob) ?? null);
-      };
-      req.onerror = () => {
-        db.close();
-        reject(req.error);
-      };
-    });
-  } catch {
-    return null;
-  }
-}
-
-export async function deleteBlob(key: string): Promise<void> {
-  try {
-    const db = await openBlobDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(key);
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        reject(tx.error);
-      };
-    });
-  } catch {
-    // Best-effort cleanup.
   }
 }
 
